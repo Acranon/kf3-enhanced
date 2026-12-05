@@ -353,6 +353,8 @@ internal sealed class InputSettingsSection : ISettingsSection
         }
 
         ImGui.EndTable();
+
+        if (_gamepadMode && _padIndex == 0) InputPage.GamepadExtras?.Invoke();
     }
 
     // ---- a game's own keyboard rows (InputPage) ---------------------------------
@@ -432,7 +434,7 @@ internal sealed class InputSettingsSection : ISettingsSection
         return null;
     }
 
-    private static string PadLabel(int b)
+    internal static string PadLabel(int b)
     {
         return b switch
         {

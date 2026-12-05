@@ -66,7 +66,8 @@ disc image, and the game is built from it on your machine.
   wheel to scroll.
 - **Key hints in menus**: the keys bound to each button are shown under the game's
   button hints.
-- Gamepads work as on the console, with R3 for jump.
+- Gamepads work as on the console, with R3 for jump. The full map, quick save and quick
+  load can each be given a controller button on Settings > Input > Gamepad.
 
 ### Quality of life
 
