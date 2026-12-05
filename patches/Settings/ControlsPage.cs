@@ -1,5 +1,6 @@
 using ImGuiNET;
 using RecompOne.Runtime.Config;
+using RecompOne.Runtime.Host;
 using RecompOne.Runtime.Host.Window;
 
 namespace KfIII;
@@ -86,6 +87,7 @@ public static class ControlsPage
                 PopupManager.Open<SettingsPopup>();
             });
 
+        InputPage.GamepadExtras = DrawGamepad;
         if (!Controls.KeysOn) return;
         InputPage.KeyboardRows = () => _rows;
         InputPage.KeyboardExtras = DrawMouse;
@@ -97,7 +99,10 @@ public static class ControlsPage
         {
             ConfigManager.Game.Keys = Controls.Layout();
             var s = Enhancements.Current;
-            s.Input = new Controls.Binds();
+            // The keyboard's and mouse's binds only: the controller's stay.
+            var (k, stock) = (s.Input, new Controls.Binds());
+            (k.Run, k.Jump, k.Map, k.WalkAlt, k.BackAlt) = (stock.Run, stock.Jump, stock.Map, stock.WalkAlt, stock.BackAlt);
+            (k.MouseLeft, k.MouseRight, k.MouseMiddle) = (stock.MouseLeft, stock.MouseRight, stock.MouseMiddle);
             var d = new Enhancements.Settings();
             s.MouseSensitivity = d.MouseSensitivity;
             s.MouseSmoothing = d.MouseSmoothing;
@@ -132,6 +137,105 @@ public static class ControlsPage
         ConfigManager.SaveGame();
         Enhancements.Save();
     }
+
+    // ---- the port's actions on the controller (PadActions), under the pad table ------
+
+    const string PressPrompt = "Press a button...";
+    /// <summary>The label of the bind row waiting for a press.</summary>
+    static string? _padWaiting;
+
+    static void DrawGamepad()
+    {
+        var input = Enhancements.Current.Input;
+        bool changed = false;
+        ImGui.Spacing();
+        ImGui.SeparatorText("Port actions");
+        ImGui.TextDisabled("Click, then press a controller button. Right-click clears, Esc cancels.");
+
+        changed |= PadButton("Full map", input.MapPad, v => input.MapPad = v);
+        changed |= PadButton("Quick save", input.QuickSavePad, v => input.QuickSavePad = v);
+        changed |= PadButton("Quick load", input.QuickLoadPad, v => input.QuickLoadPad = v);
+        changed |= PadComboButton("Hold to quit (button or combo)", input.HoldQuit);
+
+        if (changed) Enhancements.Save();
+    }
+
+    /// <summary>A bind of one controller button; true when it changed.</summary>
+    static bool PadButton(string label, int bound, Action<int> set)
+    {
+        string shown = bound < 0 ? "(unbound)" : InputPage.PadName(bound);
+        bool waiting = PadRow(label, shown, PressPrompt, out _, out bool cleared);
+        if (cleared) { set(-1); return true; }
+        if (!waiting || HostWindow.GetFirstPressedPadButton() is not { } pressed) return false;
+        set(pressed);
+        PadActions.Capture(pressed);
+        EndPadWait();
+        return true;
+    }
+
+    /// <summary>The widgets of a bind row: a button showing the bind, and its label. True
+    /// while the row waits for a press. <paramref name="started"/> is set on the click
+    /// that begins the wait, <paramref name="cleared"/> on a right click.</summary>
+    static bool PadRow(string label, string bound, string prompt, out bool started, out bool cleared)
+    {
+        // A wait left behind by closing the page has lapsed.
+        if (!PadActions.Capturing) _padWaiting = null;
+        bool waiting = _padWaiting == label;
+        started = false;
+        if (ImGui.Button($"{(waiting ? prompt : bound)}##pad_{label}", new System.Numerics.Vector2(260f, 0)))
+        {
+            if (waiting) EndPadWait();
+            else { _padWaiting = label; started = true; }
+            waiting = started;
+        }
+        cleared = ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        ImGui.SameLine();
+        ImGui.TextUnformatted(label);
+        if (cleared || waiting && ImGui.IsKeyPressed(ImGuiKey.Escape)) { EndPadWait(); return false; }
+        if (waiting) PadActions.KeepCapturing();
+        return waiting;
+    }
+
+    static void EndPadWait()
+    {
+        _padWaiting = null;
+        PadActions.EndCapture();
+    }
+
+    /// <summary>While a combo row waits: its first button, and the buttons held the frame before.</summary>
+    static int _comboFirst = -1;
+    static HashSet<int> _comboDown = [];
+
+    /// <summary>A bind of one button or two: press and release one, or hold one and press
+    /// another. True when it changed.</summary>
+    static bool PadComboButton(string label, QuitHold.Bind bind)
+    {
+        string shown = bind.Pad < 0 ? "(unbound)" : InputPage.PadName(bind.Pad)
+            + (bind.Pad2 < 0 ? "" : " + " + InputPage.PadName(bind.Pad2));
+        string prompt = _comboFirst < 0 ? PressPrompt : InputPage.PadName(_comboFirst) + " + ...";
+        bool waiting = PadRow(label, shown, prompt, out bool started, out bool cleared);
+        if (cleared) { bind.Pad = bind.Pad2 = -1; return true; }
+        if (started) { _comboFirst = -1; _comboDown = PadsDown(); }
+        if (!waiting) return false;
+
+        var down = PadsDown();
+        int pressed = -1;
+        foreach (int b in down)
+            if (!_comboDown.Contains(b) && b != _comboFirst) { pressed = b; break; }
+        _comboDown = down;
+        if (pressed >= 0) PadActions.Capture(pressed);
+        if (_comboFirst < 0) { _comboFirst = pressed; return false; }
+        if (pressed < 0 && down.Contains(_comboFirst)) return false;
+        // A second button makes a combo; letting the first go alone binds just that one.
+        (bind.Pad, bind.Pad2) = (_comboFirst, pressed);
+        _comboFirst = -1;
+        EndPadWait();
+        return true;
+    }
+
+    /// <summary>Every controller binding held now: buttons, and from 100 the triggers and
+    /// stick directions, the last being 109.</summary>
+    static HashSet<int> PadsDown() => Enumerable.Range(0, 110).Where(b => HostWindow.IsPadButtonDown(b)).ToHashSet();
 
     // KFIII_TEST_SETTINGS_END=1: scroll the page to the bottom, for a screenshot of the mouse settings.
     static readonly bool _testScroll = DevSwitch.Is("KFIII_TEST_SETTINGS_END");

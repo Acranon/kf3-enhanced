@@ -9,10 +9,10 @@ namespace KfIII;
 
 /// <summary>
 /// Draws the automap (<see cref="Automap"/> holds the data): a north-up minimap in a
-/// corner of the picture, and the full map on the Map key, in the look of kf1-enhanced
-/// (the port of the Japanese King's Field): walkable samples filled, a light band where
-/// they meet solid ones, water blue, chasms hatched grey, floors shaded by their height
-/// against the player's (lower is darker).
+/// corner of the picture, and the full map on the Map key or its controller button, in
+/// the look of kf1-enhanced (the port of the Japanese King's Field): walkable samples
+/// filled, a light band where they meet solid ones, water blue, chasms hatched grey,
+/// floors shaded by their height against the player's (lower is darker).
 ///
 /// Both are floating ImGui panels over the game picture (OutputView), like the map of
 /// Verdite2 (the RecompOne port of the first North American King's Field). The full map
@@ -68,8 +68,7 @@ public static partial class AutomapView
         Event.AddListener<KeyboardEvent>(e =>
         {
             if (!e.Pressed || e.Repeat || !Controls.IsKey(Controls.B.Map, e.Key)) return;
-            if (PopupManager.AnyOpen && !FullOpen) return;
-            SetFull(!FullOpen);
+            ToggleFull();
         });
         // KFIII_TEST_FULLMAP=secs or secs-secs: open the full map at the first time, and
         // close it at the second.
@@ -89,6 +88,14 @@ public static partial class AutomapView
     /// (KFIII_TEST_MINI_MENU=1 shows the minimap regardless).</summary>
     static bool InWorld => _miniInMenu || Automap.Enabled && Automap.Current != null && !Automap.InMenu
                            && Environment.TickCount64 - Automap.LastTick < 500;
+
+    /// <summary>Opens or closes the full map, for the Map key or its controller button.
+    /// It does not open over one of the port's popups.</summary>
+    public static void ToggleFull()
+    {
+        if (PopupManager.AnyOpen && !FullOpen) return;
+        SetFull(!FullOpen);
+    }
 
     static void SetFull(bool open)
     {

@@ -74,7 +74,8 @@ public static partial class SaveState
         });
     }
 
-    static void RequestSave()
+    /// <summary>Asks for a quick save, for its key or controller button.</summary>
+    public static void RequestSave()
     {
         if (!InGame())
         {
@@ -84,7 +85,8 @@ public static partial class SaveState
         _wantSave = true;
     }
 
-    static void RequestLoad()
+    /// <summary>Asks for a quick load, for its key or controller button.</summary>
+    public static void RequestLoad()
     {
         if (!File.Exists(PathOf))
         {
