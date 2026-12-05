@@ -197,7 +197,7 @@ on, for a before/after comparison. The runtime's own switches are listed in
 | `KFIII_TEST_CLASSIC` | `s[,s...]` | Step Classic mode (off, full, visuals) at those times, in order |
 | `KFIII_TEST_MOVIEBLINK` | `1` | Movie filter on only in even half-seconds (A/B in one recording) |
 | `KFIII_TEST_FULLMAP` | `s` or `s-s` | Open the full map at the first time, close it at the second |
-| `KFIII_TEST_MAPZOOM` | zoom | The full map opens at that zoom, centred on the player |
+| `KFIII_TEST_MAPZOOM` | zoom | The full map opens at that zoom |
 | `KFIII_TEST_MAPWHEEL` | `secs:notches` | Inject that many wheel notches at that time |
 | `KFIII_TEST_MAPHOVER` | `x,z` (samples) | The full map behaves as if the mouse is there |
 | `KFIII_TEST_MINI_MENU` | `1` | Show the minimap outside the world too |

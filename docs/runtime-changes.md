@@ -84,7 +84,8 @@ game's (`KFIII_*`, read by the patches). For example `RECOMPONE_WATCH`,
 - **`InputPage`** (`Host/Window/Settings/Sections/InputPage.cs`): hooks for a port to
   list its own rows on Settings > Input (actions instead of PlayStation buttons, extra
   keys, mouse settings). `InputPage.Pads` (default 2) set to 1 hides the Pad 1 / Pad 2
-  tabs.
+  tabs. `GamepadExtras` draws a port's own rows under the pad table, and `PadName`
+  names a controller binding as that table does.
 - **`ConfigManager.ViewDefaults`**: a game's own defaults for `interface.ini` keys
   (fullscreen, borderless, render scale, the frame counter, colours), used only where
   the file has no value yet.

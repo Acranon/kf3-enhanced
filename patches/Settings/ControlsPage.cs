@@ -1,5 +1,6 @@
 using ImGuiNET;
 using RecompOne.Runtime.Config;
+using RecompOne.Runtime.Host;
 using RecompOne.Runtime.Host.Window;
 
 namespace KfIII;
@@ -86,6 +87,7 @@ public static class ControlsPage
                 PopupManager.Open<SettingsPopup>();
             });
 
+        InputPage.GamepadExtras = DrawGamepad;
         if (!Controls.KeysOn) return;
         InputPage.KeyboardRows = () => _rows;
         InputPage.KeyboardExtras = DrawMouse;
@@ -97,7 +99,10 @@ public static class ControlsPage
         {
             ConfigManager.Game.Keys = Controls.Layout();
             var s = Enhancements.Current;
-            s.Input = new Controls.Binds();
+            // The keyboard's and mouse's binds only: the controller's stay.
+            var (k, stock) = (s.Input, new Controls.Binds());
+            (k.Run, k.Jump, k.Map, k.WalkAlt, k.BackAlt) = (stock.Run, stock.Jump, stock.Map, stock.WalkAlt, stock.BackAlt);
+            (k.MouseLeft, k.MouseRight, k.MouseMiddle) = (stock.MouseLeft, stock.MouseRight, stock.MouseMiddle);
             var d = new Enhancements.Settings();
             s.MouseSensitivity = d.MouseSensitivity;
             s.MouseSmoothing = d.MouseSmoothing;
@@ -131,6 +136,71 @@ public static class ControlsPage
     {
         ConfigManager.SaveGame();
         Enhancements.Save();
+    }
+
+    // ---- the port's actions on the controller (PadActions), under the pad table ------
+
+    const string PressPrompt = "Press a button...";
+    /// <summary>The label of the bind row waiting for a press.</summary>
+    static string? _padWaiting;
+
+    static void DrawGamepad()
+    {
+        var input = Enhancements.Current.Input;
+        bool changed = false;
+        ImGui.Spacing();
+        ImGui.SeparatorText("Port actions");
+        ImGui.TextDisabled("Click, then press a controller button. Right-click clears, Esc cancels.");
+
+        changed |= PadButton("Full map", input.MapPad, v => input.MapPad = v);
+        changed |= PadButton("Map zoom in", input.MapZoomInPad, v => input.MapZoomInPad = v);
+        changed |= PadButton("Map zoom out", input.MapZoomOutPad, v => input.MapZoomOutPad = v);
+        changed |= PadButton("Quick save", input.QuickSavePad, v => input.QuickSavePad = v);
+        changed |= PadButton("Quick load", input.QuickLoadPad, v => input.QuickLoadPad = v);
+
+        if (changed) Enhancements.Save();
+    }
+
+    /// <summary>A bind of one controller button; true when it changed.</summary>
+    static bool PadButton(string label, int bound, Action<int> set)
+    {
+        string shown = bound < 0 ? "(unbound)" : InputPage.PadName(bound);
+        bool waiting = PadRow(label, shown, PressPrompt, out _, out bool cleared);
+        if (cleared) { set(-1); return true; }
+        if (!waiting || HostWindow.GetFirstPressedPadButton() is not { } pressed) return false;
+        set(pressed);
+        PadActions.Capture(pressed);
+        EndPadWait();
+        return true;
+    }
+
+    /// <summary>The widgets of a bind row: a button showing the bind, and its label. True
+    /// while the row waits for a press. <paramref name="started"/> is set on the click
+    /// that begins the wait, <paramref name="cleared"/> on a right click.</summary>
+    static bool PadRow(string label, string bound, string prompt, out bool started, out bool cleared)
+    {
+        // A wait left behind by closing the page has lapsed.
+        if (!PadActions.Capturing) _padWaiting = null;
+        bool waiting = _padWaiting == label;
+        started = false;
+        if (ImGui.Button($"{(waiting ? prompt : bound)}##pad_{label}", new System.Numerics.Vector2(260f, 0)))
+        {
+            if (waiting) EndPadWait();
+            else { _padWaiting = label; started = true; }
+            waiting = started;
+        }
+        cleared = ImGui.IsItemClicked(ImGuiMouseButton.Right);
+        ImGui.SameLine();
+        ImGui.TextUnformatted(label);
+        if (cleared || waiting && ImGui.IsKeyPressed(ImGuiKey.Escape)) { EndPadWait(); return false; }
+        if (waiting) PadActions.KeepCapturing();
+        return waiting;
+    }
+
+    static void EndPadWait()
+    {
+        _padWaiting = null;
+        PadActions.EndCapture();
     }
 
     // KFIII_TEST_SETTINGS_END=1: scroll the page to the bottom, for a screenshot of the mouse settings.
