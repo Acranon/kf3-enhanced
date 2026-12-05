@@ -106,6 +106,8 @@ public static partial class Controls
         public string Map { get; set; } = "M";
         /// Controller buttons for the port's actions (PadActions); -1 is unbound.
         public int MapPad { get; set; } = -1;
+        public int MapZoomInPad { get; set; } = -1;
+        public int MapZoomOutPad { get; set; } = -1;
         public int QuickSavePad { get; set; } = -1;
         public int QuickLoadPad { get; set; } = -1;
         /// Second keys for walking forward and back, added to the pad read (see

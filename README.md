@@ -75,8 +75,10 @@ disc image, and the game is built from it on your machine.
   title screen.
 - **Automap and minimap**: a floor plan that fills in as you explore, with doors,
   chests, save crystals, people, exits to other areas, portals and other landmarks.
-  M opens the full map, which pauses the game and can be zoomed and dragged; pointing
-  at a marker names it. The minimap's corner, size, zoom and opacity can be set.
+  M opens the full map on the player, at the zoom you last left it; it pauses the game
+  and can be zoomed (the wheel, or controller buttons you bind) and moved (drag, left
+  stick or d-pad); pointing at a marker names it. The minimap's corner, size, zoom and
+  opacity can be set.
 - **Map cheats** (all off by default): the whole map, items on the ground, what chests,
   barrels, graves and monsters hold, which key opens a lock, enemies, traps and secret
   walls. Hover notes explain locks that the game's data cannot (for example a door

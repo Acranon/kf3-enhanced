@@ -153,6 +153,8 @@ public static class ControlsPage
         ImGui.TextDisabled("Click, then press a controller button. Right-click clears, Esc cancels.");
 
         changed |= PadButton("Full map", input.MapPad, v => input.MapPad = v);
+        changed |= PadButton("Map zoom in", input.MapZoomInPad, v => input.MapZoomInPad = v);
+        changed |= PadButton("Map zoom out", input.MapZoomOutPad, v => input.MapZoomOutPad = v);
         changed |= PadButton("Quick save", input.QuickSavePad, v => input.QuickSavePad = v);
         changed |= PadButton("Quick load", input.QuickLoadPad, v => input.QuickLoadPad = v);
 

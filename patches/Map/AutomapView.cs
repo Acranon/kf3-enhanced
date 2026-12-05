@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using ImGuiNET;
 using RecompOne.Runtime.Events;
+using RecompOne.Runtime.Hardware;
 using RecompOne.Runtime.Host.Window;
 using MarkerKind = KfIII.Automap.MarkerKind;
 
@@ -17,7 +18,9 @@ namespace KfIII;
 /// Both are floating ImGui panels over the game picture (OutputView), like the map of
 /// Verdite2 (the RecompOne port of the first North American King's Field). The full map
 /// holds the game while it is open (Automap.PausedForMap) and frees the mouse: the wheel
-/// zooms toward the cursor, a left drag moves, a right click resets.
+/// zooms toward the cursor, a left drag moves, a right click resets. It opens on the
+/// player, at the zoom it was last left at; the left stick and d-pad move it, and zoom
+/// in and out can be given controller buttons (PadActions).
 ///
 /// AutomapView.Terrain.cs draws the floor plan, AutomapView.Markers.cs the markers and
 /// the player, AutomapView.Hover.cs the label of the marker under the mouse, and
@@ -34,9 +37,18 @@ public static partial class AutomapView
     /// <summary>The mouse was captured when the full map opened (it is given back on close).</summary>
     static bool _wasCaptured;
     /// <summary>The full map's zoom (1 fits what has been seen) and centre in samples;
-    /// _centred once the player has moved it from the fitted centre.</summary>
+    /// _centred while it keeps its own centre, not that of what has been seen.</summary>
     static float _zoom = 1f, _cx, _cz;
     static bool _centred;
+    /// <summary>One wheel notch or zoom button press scales the map by this much.</summary>
+    const float ZoomStep = 1.25f;
+    const float MaxZoom = 24f;
+    /// <summary>How fast the stick or d-pad moves the full map, in screen pixels a second.</summary>
+    const float PanSpeed = 600f;
+    /// <summary>A stick axis (-1 to 1) under this is taken to be at rest. The runtime
+    /// stretches the axis by 1.3, so this is a little under 40% of the stick's travel.</summary>
+    const float StickDeadzone = 0.49f;
+    static bool _zoomInDown, _zoomOutDown;
     /// <summary>Wheel notches from the runtime's mouse events while the full map is open.</summary>
     static float _wheel;
     /// <summary>The full map is drawn behind the menu screen, which is presented 4:3, so
@@ -107,10 +119,9 @@ public static partial class AutomapView
             _wasCaptured = Controls.Captured;
             _fullRect = false; _wheel = 0f;
             Controls.SetCaptured(false);
-            _zoom = 1f; _centred = false;
-            // KFIII_TEST_MAPZOOM=z: open at that zoom, centred on the player.
-            if (DevSwitch.Number("KFIII_TEST_MAPZOOM") is double z)
-            { _zoom = (float)z; _cx = Automap.PlayerX; _cz = Automap.PlayerZ; _centred = true; }
+            _cx = Automap.PlayerX; _cz = Automap.PlayerZ; _centred = true;
+            // KFIII_TEST_MAPZOOM=z: open at that zoom.
+            if (DevSwitch.Number("KFIII_TEST_MAPZOOM") is double z) _zoom = (float)z;
         }
         else
         {
@@ -231,6 +242,9 @@ public static partial class AutomapView
                 float areaW = gw - legendW - gh * 0.08f, areaH = gh * 0.86f;
                 float fit = Math.Min(Math.Min(areaW / (x1 - x0), areaH / (z1 - z0)), gh / (3.5f * Automap.PerTile));
                 if (!_centred) { _cx = (x0 + x1) * 0.5f; _cz = (z0 + z1) * 0.5f; }
+                // The zoom buttons work about the centre.
+                if (PadActions.Pressed(Controls.B.MapZoomInPad, ref _zoomInDown)) _zoom = Math.Min(_zoom * ZoomStep, MaxZoom);
+                if (PadActions.Pressed(Controls.B.MapZoomOutPad, ref _zoomOutDown)) _zoom = Math.Max(_zoom / ZoomStep, 1f);
                 float s = fit * _zoom;
                 var o = new Vector2(areaX + areaW * 0.5f, areaY + areaH * 0.5f);
 
@@ -244,7 +258,7 @@ public static partial class AutomapView
                     // Toward the cursor when it is over the map, else about the centre.
                     var zp = inside ? mouse : o;
                     float wx = _cx + (zp.X - o.X) / s, wz = _cz - (zp.Y - o.Y) / s;
-                    _zoom = Math.Clamp(_zoom * MathF.Pow(1.25f, Math.Clamp(wheel, -4f, 4f)), 1f, 24f);
+                    _zoom = Math.Clamp(_zoom * MathF.Pow(ZoomStep, Math.Clamp(wheel, -4f, 4f)), 1f, MaxZoom);
                     s = fit * _zoom;
                     _cx = wx - (zp.X - o.X) / s; _cz = wz + (zp.Y - o.Y) / s;
                     _centred = true;
@@ -252,6 +266,13 @@ public static partial class AutomapView
                 if (inside && ImGui.IsMouseDown(ImGuiMouseButton.Left) && (io.MouseDelta.X != 0f || io.MouseDelta.Y != 0f))
                 {
                     _cx -= io.MouseDelta.X / s; _cz += io.MouseDelta.Y / s; _centred = true;
+                }
+                // The stick and d-pad move the view; a mouse drag moves the map under it.
+                var pan = PadDirection();
+                if (pan != Vector2.Zero)
+                {
+                    float step = PanSpeed * io.DeltaTime / s;
+                    _cx += pan.X * step; _cz -= pan.Y * step; _centred = true;
                 }
                 if (inside && ImGui.IsMouseClicked(ImGuiMouseButton.Right)) { _zoom = 1f; _centred = false; _cx = (x0 + x1) * 0.5f; _cz = (z0 + z1) * 0.5f; s = fit; }
                 _cx = Math.Clamp(_cx, x0, x1); _cz = Math.Clamp(_cz, z0, z1);
@@ -277,6 +298,22 @@ public static partial class AutomapView
             ImGui.End();
             ImGui.PopStyleVar();
         }
+    }
+
+    /// <summary>Where the left stick and the d-pad point: x to the right, y down, 0 at rest.</summary>
+    static Vector2 PadDirection()
+    {
+        static float Stick(byte axis)
+        {
+            float v = (axis - 128f) / 127.5f;
+            return MathF.Abs(v) < StickDeadzone ? 0f : v;
+        }
+        // A clear bit in the pad state is a held button.
+        static float Held(ushort button) => (Controller.State & button) == 0 ? 1f : 0f;
+        var sum = new Vector2(Stick(Controller.LeftX) + Held(Controller.Right) - Held(Controller.Left),
+                              Stick(Controller.LeftY) + Held(Controller.Down) - Held(Controller.Up));
+        // The pad table can put the stick on the d-pad's buttons too: do not count it twice.
+        return Vector2.Clamp(sum, -Vector2.One, Vector2.One);
     }
 
     /// <summary>The full map's legend from <paramref name="at"/> down (what the area has,
@@ -323,6 +360,6 @@ public static partial class AutomapView
         if (Automap.ShowSecrets) Legend(Palette.Secret, "Secret wall", true);
         if (Automap.ShowContents) Legend(Palette.Item, "Has an item (ring)", hollow: true);
         at.Y += ts;
-        Text(dl, at, ts * 0.85f, Col(170, 160, 140), "Scroll: zoom\nDrag: move\nRight click: reset\nPoint at a marker for details\n" + KeyHints.Pretty(Controls.B.Map) + " closes the map");
+        Text(dl, at, ts * 0.85f, Col(170, 160, 140), "Scroll or zoom buttons: zoom\nDrag, stick or d-pad: move\nRight click: reset\nPoint at a marker for details\n" + KeyHints.Pretty(Controls.B.Map) + " closes the map");
     }
 }
