@@ -28,6 +28,12 @@ public static class InputPage
     /// <summary>Drawn under player 1's keyboard table (e.g. mouse settings).</summary>
     public static Action? KeyboardExtras;
 
+    /// <summary>Drawn under player 1's gamepad table.</summary>
+    public static Action? GamepadExtras;
+
+    /// <summary>The name the gamepad table gives a controller binding.</summary>
+    public static string PadName(int binding) => InputSettingsSection.PadLabel(binding);
+
     /// <summary>Replaces "Reset to Defaults" for player 1's keyboard.</summary>
     public static Action? ResetKeyboard;
 

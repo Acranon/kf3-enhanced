@@ -74,6 +74,7 @@ KfIII.Teleport.Install();        // Debug menu > Teleport to area
 KfIII.GearSpecial.Install();
 KfIII.MenuMouse.Install();
 KfIII.SaveState.Install();
+KfIII.PadActions.Install();
 KfIII.Visuals.Install();
 KfIII.Hud.Install();
 KfIII.GpuCapture.Install();      // debug: KFIII_GPU_CAPTURE
