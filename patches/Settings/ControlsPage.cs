@@ -155,6 +155,7 @@ public static class ControlsPage
         changed |= PadButton("Full map", input.MapPad, v => input.MapPad = v);
         changed |= PadButton("Quick save", input.QuickSavePad, v => input.QuickSavePad = v);
         changed |= PadButton("Quick load", input.QuickLoadPad, v => input.QuickLoadPad = v);
+        changed |= PadComboButton("Hold to quit (button or combo)", input.HoldQuit);
 
         if (changed) Enhancements.Save();
     }
@@ -200,6 +201,41 @@ public static class ControlsPage
         _padWaiting = null;
         PadActions.EndCapture();
     }
+
+    /// <summary>While a combo row waits: its first button, and the buttons held the frame before.</summary>
+    static int _comboFirst = -1;
+    static HashSet<int> _comboDown = [];
+
+    /// <summary>A bind of one button or two: press and release one, or hold one and press
+    /// another. True when it changed.</summary>
+    static bool PadComboButton(string label, QuitHold.Bind bind)
+    {
+        string shown = bind.Pad < 0 ? "(unbound)" : InputPage.PadName(bind.Pad)
+            + (bind.Pad2 < 0 ? "" : " + " + InputPage.PadName(bind.Pad2));
+        string prompt = _comboFirst < 0 ? PressPrompt : InputPage.PadName(_comboFirst) + " + ...";
+        bool waiting = PadRow(label, shown, prompt, out bool started, out bool cleared);
+        if (cleared) { bind.Pad = bind.Pad2 = -1; return true; }
+        if (started) { _comboFirst = -1; _comboDown = PadsDown(); }
+        if (!waiting) return false;
+
+        var down = PadsDown();
+        int pressed = -1;
+        foreach (int b in down)
+            if (!_comboDown.Contains(b) && b != _comboFirst) { pressed = b; break; }
+        _comboDown = down;
+        if (pressed >= 0) PadActions.Capture(pressed);
+        if (_comboFirst < 0) { _comboFirst = pressed; return false; }
+        if (pressed < 0 && down.Contains(_comboFirst)) return false;
+        // A second button makes a combo; letting the first go alone binds just that one.
+        (bind.Pad, bind.Pad2) = (_comboFirst, pressed);
+        _comboFirst = -1;
+        EndPadWait();
+        return true;
+    }
+
+    /// <summary>Every controller binding held now: buttons, and from 100 the triggers and
+    /// stick directions, the last being 109.</summary>
+    static HashSet<int> PadsDown() => Enumerable.Range(0, 110).Where(b => HostWindow.IsPadButtonDown(b)).ToHashSet();
 
     // KFIII_TEST_SETTINGS_END=1: scroll the page to the bottom, for a screenshot of the mouse settings.
     static readonly bool _testScroll = DevSwitch.Is("KFIII_TEST_SETTINGS_END");

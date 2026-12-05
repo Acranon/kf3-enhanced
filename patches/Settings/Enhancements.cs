@@ -157,6 +157,8 @@ public static partial class Enhancements
         DamageLog.Scale = Math.Clamp(s.DamageScale, 30, 150) / 100f;
         DamageLog.LogTop = s.DamageLogPos == 1;
         DamageLog.BarBottom = s.DamageBarPos == 1;
+        // No switch of its own: binding a button is what turns it on.
+        QuitHold.Apply(qol);
         Automap.Apply(qol && s.Automap, s.Minimap);
         KeyHints.Enabled = qol && s.KeyHints;
         // Controls, not picture or additions: Classic mode leaves them alone.

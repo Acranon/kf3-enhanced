@@ -108,6 +108,7 @@ public static partial class Controls
         public int MapPad { get; set; } = -1;
         public int QuickSavePad { get; set; } = -1;
         public int QuickLoadPad { get; set; } = -1;
+        public QuitHold.Bind HoldQuit { get; set; } = new();
         /// Second keys for walking forward and back, added to the pad read (see
         /// SecondaryKeys), so they move the cursor in menus as well.
         public string WalkAlt { get; set; } = "Up";

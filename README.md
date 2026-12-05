@@ -98,6 +98,8 @@ disc image, and the game is built from it on your machine.
 - **Unlock with keys you carry**: interacting with a locked door or chest uses the
   right key from your bag, as using it from the item menu would.
 - **Movie skip**: Enter or E skips a movie.
+- **Hold to quit**: give it a controller button, or a two-button combo, on Settings >
+  Input > Gamepad, and holding that for three seconds closes the game.
 
 ### Classic mode
 
